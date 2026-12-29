@@ -187,3 +187,18 @@ describe("matching helpers", () => {
     expect(looksLikeInstruction("Guest asked us to ignore the noise from 307")).toBe(false);
   });
 });
+
+describe("model-flagged instructions", () => {
+  it("warns about an instruction the English-only detector missed", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["evt_0016"],
+        text: "Check on room 301 guest who felt unwell.",
+        evidence: [{ ref: "evt_0016", quote: "Guest felt unwell" }],
+        flags: [{ type: "suspicious_instruction", note: "Contains an instruction.", refs: ["evt_0016"] }],
+      }),
+    ]));
+    expect(r.warnings.join(" ")).toMatch(/Entry evt_0016 was flagged as containing instructions/);
+    expect(r.counts.model_flagged_instruction).toBe(1);
+  });
+});

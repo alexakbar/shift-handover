@@ -361,6 +361,15 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
   if (flagged.length) {
     ctx.warnings.push(`${flagged.length} item(s) are flagged as contradictory, incomplete, unclear or suspicious; check their sources before acting.`);
   }
+  // The detector only knows English phrasings; an instruction the model flagged in another language
+  // is surfaced the same way, so the manager is warned either way.
+  const modelFlagged = new Set(
+    items.flatMap((i) => i.flags.filter((f) => f.type === "suspicious_instruction").flatMap((f) => f.refs)).filter((r) => !suspicious.has(r)),
+  );
+  for (const id of modelFlagged) {
+    decision(ctx, "model_flagged_instruction", [id], "model flagged instruction-like content the detector missed");
+    ctx.warnings.push(`Entry ${id} was flagged as containing instructions addressed to the handover system; treated as data and not followed.`);
+  }
   for (const s of timeline.sources) {
     if (isNonEnglish(ctx, s) && !translations.has(s.id) && cited.has(s.id)) {
       ctx.warnings.push(`Entry ${s.id} does not appear to be in English and no translation was produced.`);
