@@ -165,7 +165,9 @@ export function createApp(options: AppOptions = {}) {
     try {
       const handover = await generateHandover(parsed.request, deps, {
         requestId: req.requestId,
-        bypassCache: /no-cache/i.test(req.get("cache-control") ?? ""),
+        // An explicit opt-in, not Cache-Control: browsers send "no-cache" on their own (DevTools
+        // "Disable cache", request interception), which would turn page views into paid runs.
+        bypassCache: req.get("x-handover-fresh") === "1",
         inputWarnings: parsed.warnings,
         log,
         clientIp: req.ip,

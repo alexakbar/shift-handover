@@ -110,7 +110,7 @@ describe("POST /handover", () => {
     expect(res.body.items).toBeUndefined();
   });
 
-  it("caches identical and reordered input; Cache-Control: no-cache bypasses", async () => {
+  it("caches identical and reordered input; X-Handover-Fresh bypasses, Cache-Control does not", async () => {
     const { app, generator } = make();
     const req = sampleRequest("2026-05-30");
     const a = await post(app, req);
@@ -118,7 +118,9 @@ describe("POST /handover", () => {
     expect(a.body.meta.cached).toBe(false);
     expect(b.body.meta.cached).toBe(true);
     expect(generator.calls).toBe(1);
-    const c = await post(app, req, { "Cache-Control": "no-cache" });
+    const browser = await post(app, req, { "Cache-Control": "no-cache", Pragma: "no-cache" });
+    expect(browser.body.meta.cached).toBe(true);
+    const c = await post(app, req, { "X-Handover-Fresh": "1" });
     expect(c.body.meta.cached).toBe(false);
     expect(generator.calls).toBe(2);
   });
@@ -239,7 +241,7 @@ describe("abuse limits", () => {
   it("a forced fresh run does not overwrite the cached handover others receive", async () => {
     const { app } = make();
     const first = await post(app, sampleRequest("2026-05-30"));
-    await post(app, sampleRequest("2026-05-30"), { "Cache-Control": "no-cache" });
+    await post(app, sampleRequest("2026-05-30"), { "X-Handover-Fresh": "1" });
     const again = await post(app, sampleRequest("2026-05-30"));
     expect(again.body.meta.cached).toBe(true);
     expect(again.body.meta.generatedBy).toBe(first.body.meta.generatedBy);
