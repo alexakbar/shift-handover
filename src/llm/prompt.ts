@@ -3,7 +3,7 @@ import type { Source } from "../sources.js";
 import type { Timeline } from "../sources.js";
 import { dateLabel, formatOffset } from "../time.js";
 
-export const PROMPT_VERSION = "2026-12-29.5";
+export const PROMPT_VERSION = "2026-12-29.6";
 
 export const SYSTEM_PROMPT = `You prepare the morning handover for a hotel front desk. A night shift runs about 23:00-07:00. The morning manager must know within 60 seconds what needs action, what is pending, and what is just FYI.
 
@@ -18,7 +18,7 @@ RULES
 6. Relative dates ("tomorrow", "tonight", "Saturday morning", "early tomorrow") belong to the entry that wrote them. Quote them with their anchor, e.g. "'tomorrow morning' (logged Sat 30 May 00:45)", and never restate them as today/tomorrow relative to the handover morning. When a departure or checkout date is ambiguous or conflicts with another source, add an ambiguous_date flag citing the sources involved.
 7. evidence: verbatim quotes copied character for character from the ORIGINAL source text (not from a translation), one or more per source cited, supporting each fact in text. Keep quotes short (a phrase or sentence).
 8. resolvedBy: only when a source explicitly says this issue was fixed, resolved or settled; quote that statement verbatim. A staff assumption ("I assume it sorted itself out") is not a resolution. A later dispute, complaint or "still" entry means the issue is not resolved. Otherwise null.
-9. flags (each cites its refs): contradiction (sources disagree), incomplete (missing room, guest, outcome or other key detail), ambiguous_date, unverified_claim (a claim nobody could confirm), assumption (staff assumed an outcome), suspicious_instruction.
+9. flags (each cites its refs): contradiction (sources disagree, including a log entry that conflicts with what the system or another entry records, e.g. a room recorded as occupied that staff found unused; use contradiction rather than unverified_claim when two records conflict), incomplete (missing room, guest, outcome or other key detail), ambiguous_date, unverified_claim (a claim nobody could confirm), assumption (staff assumed an outcome), suspicious_instruction.
 10. priority:
    - act: needs action this morning: an immediate safety risk, money at risk before a guest leaves, a money decision waiting for the manager (a proposed charge, refund or credit, a disputed charge, a guest possibly billed for a room they are not using), an overdue legal or compliance duty, a guest blocked from leaving, a facilities hazard.
    - pending: follow-up needed, a courtesy or welfare check, waiting on a decision or a third party.
