@@ -2,7 +2,9 @@
 
 ## Time log (WIB, UTC+7)
 - Planning: 29 Dec 2026 — brief, data and design; no code (plan committed as the first commit)
-- Build: started 29 Dec 2026 21:44 (`date`: Tue Dec 29 09:44:01 PM WIB 2026)
+- Build: 29 Dec 21:44–22:31 (0h47) — `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; at stop:
+  Tue Dec 29 10:31:34 PM WIB 2026
+- Total build time: 0h47 (one continuous work period, no pause)
 
 ## What I built
 
