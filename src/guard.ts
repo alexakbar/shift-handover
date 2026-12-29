@@ -5,7 +5,7 @@
 import type { Evidence, Flag, FlagType, HandoverItem, ItemState, Priority } from "./contract.js";
 import type { Logger } from "./logger.js";
 import type { ModelOutput, ModelThread } from "./llm/schema.js";
-import type { Source, Timeline } from "./sources.js";
+import { capitalize, describeSource, type Source, type Timeline } from "./sources.js";
 import { dateLabel } from "./time.js";
 
 export interface Translation {
@@ -114,6 +114,11 @@ const FLAG_NOTE_FALLBACK: Record<FlagType, string> = {
   unprocessed: "This entry was not summarised automatically; read the source.",
 };
 
+function excerpt(text: string, max = 140): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+}
+
 function isOpenEvent(s: Source): boolean {
   return s.kind === "event" && s.status !== "resolved";
 }
@@ -158,11 +163,11 @@ function fallbackText(ctx: Ctx, evidence: Evidence[], cited: Source[]): string {
   if (first) {
     const s = ctx.byId.get(first.ref)!;
     const t = ctx.translations.get(s.id);
-    if (isNonEnglish(ctx, s) && t) return `Review ${s.id} (machine translation): ${t.english}`;
-    return `Review ${s.id}: "${first.quote}"`;
+    if (isNonEnglish(ctx, s) && t) return `Check the original entry (machine translation): ${t.english}`;
+    return `Check the original entry: "${first.quote}"`;
   }
   const s = cited[0]!;
-  return `Review the source entry ${s.id} (${s.when}); the summary could not be verified.`;
+  return `Check ${describeSource(s)}; the summary could not be verified.`;
 }
 
 function computeState(ctx: Ctx, cited: Source[], resolver: Source | null): ItemState {
@@ -272,7 +277,7 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     );
     if (later.length) {
       decision(ctx, "reopened", [resolver.id, ...later.map((s) => s.id)], "later open event after resolution");
-      addFlag("reopened", `Recorded as resolved in ${resolver.id}, but a later entry is still open.`, [resolver.id, ...later.map((s) => s.id)]);
+      addFlag("reopened", `Recorded as resolved (${resolver.when}), but a later entry is still open.`, [resolver.id, ...later.map((s) => s.id)]);
       resolver = null;
       resolution = "rejected";
       resolvedBy = null;
@@ -298,8 +303,8 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     const noteCheck = detailsSupported(ctx, note, cited);
     if (!note || !noteCheck.ok) {
       decision(ctx, "flag_note_replaced", flagRefs.length ? flagRefs : refs, noteCheck.reason ?? "empty note");
-      const where = (flagRefs.length ? flagRefs : refs).map((r) => `${r} (${ctx.byId.get(r)!.when})`).join(", ");
-      note = `${FLAG_NOTE_FALLBACK[f.type]} See ${where}.`;
+      const whens = (flagRefs.length ? flagRefs : refs).map((r) => ctx.byId.get(r)!.when);
+      note = `${FLAG_NOTE_FALLBACK[f.type]} See the ${whens.length === 1 ? "entry" : "entries"} from ${whens.join(" and ")}.`;
     }
     addFlag(f.type, note, flagRefs.length ? flagRefs : refs);
   }
@@ -310,7 +315,7 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     decision(ctx, "flag_added", relative.map((s) => s.id), "relative departure date");
     addFlag(
       "ambiguous_date",
-      `Departure is given relative to when the entry was written (${relative.map((s) => `${s.id}, ${s.when}`).join("; ")}); confirm the actual date.`,
+      `Departure is given relative to when the entry was written (${relative.map((s) => s.when).join("; ")}); confirm the actual date.`,
       relative.map((s) => s.id),
     );
   }
@@ -426,7 +431,9 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
     const resolved = s.kind === "event" && s.status === "resolved";
     items.push({
       id: `item-${items.length + 1}`,
-      text: `Not summarised automatically — review source ${s.id} (${s.when}).`,
+      text: isNonEnglish(ctx, s)
+        ? `Not summarised automatically — read ${describeSource(s)} (not in English) in the evidence.`
+        : `Not summarised automatically — read the original entry: "${excerpt(s.text)}"`,
       priority: open || suspicious.has(s.id) ? "pending" : "fyi",
       state: s.tonight ? "new_tonight" : resolved ? "resolved_earlier" : "still_open",
       refs: [s.id],
@@ -444,20 +451,32 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
   // 10. Warnings.
   const replaced = items.filter((i) => i.checks.textSource === "source_fallback");
   if (replaced.length) {
-    ctx.warnings.push(`${replaced.length} item(s) could not be verified against the sources and show the source text instead (${replaced.map((i) => i.id).join(", ")}).`);
+    ctx.warnings.push(
+      `${replaced.length} item(s) could not be verified against the sources and show the original entry text instead (marked "Summary not verified").`,
+    );
   }
   if (fallbackIds.length) {
     const one = fallbackIds.length === 1;
     ctx.warnings.push(
-      `${fallbackIds.length} entr${one ? "y was" : "ies were"} not summarised automatically and ${one ? "is" : "are"} listed for manual review (${fallbackIds.join(", ")}).`,
+      `${fallbackIds.length} entr${one ? "y was" : "ies were"} not summarised automatically; ${one ? "it is" : "they are"} listed with the original text for manual review. [${fallbackIds.join(", ")}]`,
     );
   }
   const dropped = ctx.counts.item_dropped ?? 0;
   if (dropped) ctx.warnings.push(`${dropped} generated item(s) cited no valid source and were discarded.`);
-  const flagged = items.filter((i) => i.flags.some((f) => !["translated", "unprocessed"].includes(f.type)));
-  if (flagged.length) {
-    ctx.warnings.push(`${flagged.length} item(s) are flagged as contradictory, incomplete, unclear or suspicious; check their sources before acting.`);
-  }
+  // One line that says what kind of doubt there is, instead of a bare count.
+  const kinds: [FlagType, string, string][] = [
+    ["contradiction", "contradictory", "contradictory"],
+    ["incomplete", "incomplete", "incomplete"],
+    ["ambiguous_date", "with an unclear date", "with unclear dates"],
+    ["unverified_claim", "with an unverified claim", "with unverified claims"],
+    ["assumption", "based on a staff assumption", "based on staff assumptions"],
+    ["reopened", "reopened", "reopened"],
+  ];
+  const parts = kinds
+    .map(([type, one, many]) => [items.filter((i) => i.flags.some((f) => f.type === type)).length, one, many] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  if (parts.length) ctx.warnings.push(`Check before acting — items flagged: ${parts.join(", ")}.`);
   // The detector only knows English phrasings; an instruction the model flagged in another language
   // is surfaced the same way, so the manager is warned either way.
   const modelFlagged = new Set(
@@ -465,11 +484,11 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
   );
   for (const id of modelFlagged) {
     decision(ctx, "model_flagged_instruction", [id], "model flagged instruction-like content the detector missed");
-    ctx.warnings.push(`Entry ${id} was flagged as containing instructions addressed to the handover system; treated as data and not followed.`);
+    ctx.warnings.push(`${capitalize(describeSource(byId.get(id)!))} was flagged as containing instructions addressed to the handover system; treated as data and not followed. [${id}]`);
   }
   for (const s of timeline.sources) {
     if (isNonEnglish(ctx, s) && !translations.has(s.id) && cited.has(s.id)) {
-      ctx.warnings.push(`Entry ${s.id} does not appear to be in English and no translation was produced.`);
+      ctx.warnings.push(`${capitalize(describeSource(s))} does not appear to be in English and no translation was produced. [${s.id}]`);
     }
   }
 

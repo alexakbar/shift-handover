@@ -1,3 +1,5 @@
+import { capitalize, describeSource, type Source } from "./sources.js";
+
 // Detects text addressed to the handover system rather than to people. Strong signals only: a false
 // positive costs one warning, a false negative is caught anyway by the prompt rule and coverage.
 
@@ -16,6 +18,6 @@ export function looksLikeInstruction(text: string): boolean {
   return PATTERNS.some((p) => p.test(text));
 }
 
-export function injectionWarning(id: string): string {
-  return `Entry ${id} contains instructions addressed to the handover system; treated as data and not followed.`;
+export function injectionWarning(source: Source): string {
+  return `${capitalize(describeSource(source))} contains instructions addressed to the handover system; treated as data and not followed. [${source.id}]`;
 }

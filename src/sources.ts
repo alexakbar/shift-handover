@@ -2,7 +2,7 @@
 
 import type { HandoverRequest } from "./contract.js";
 import { parseProse } from "./prose.js";
-import { cutoff, formatLocalIso, localLabel, parseOffset, parseTimestamp, shiftMorning } from "./time.js";
+import { cutoff, dateLabel, formatLocalIso, localLabel, parseOffset, parseTimestamp, shiftMorning } from "./time.js";
 
 export type EventStatus = "resolved" | "unresolved" | "pending" | "unknown";
 
@@ -143,4 +143,17 @@ export function availableMornings(request: Pick<HandoverRequest, "hotel" | "even
   const reference = [...set].sort().pop() ?? fallbackReference;
   for (const n of parseProse(request.proseText, reference).nights) set.add(n.shiftMorning);
   return [...set].sort().reverse();
+}
+
+/**
+ * How a manager would name an entry: "the room 214 entry (Sat 30 May 02:55)" or "a free-text log
+ * note from the night ending Thu 28 May 2026". Source IDs stay in the evidence panel.
+ */
+export function describeSource(s: Source): string {
+  if (s.kind === "log") return `a free-text log note from the night ending ${dateLabel(s.shiftMorning)}`;
+  return s.room ? `the room ${s.room} entry (${s.when})` : `the entry logged ${s.when}`;
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

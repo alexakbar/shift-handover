@@ -64,7 +64,7 @@ describe("guard", () => {
     expect(item.evidence).toEqual([]);
     expect(item.checks.quotesVerified).toBe(false);
     expect(item.checks.textSource).toBe("source_fallback");
-    expect(item.text).toMatch(/^Review the source entry evt_0017/);
+    expect(item.text).toBe("Check the room 220 entry (Fri 29 May 04:50); the summary could not be verified.");
   });
 
   it("replaces text whose numbers are not in the cited sources", () => {
@@ -73,7 +73,7 @@ describe("guard", () => {
     ]));
     const item = r.items.find((i) => i.refs.includes("evt_0017"))!;
     expect(item.checks.detailsVerified).toBe(false);
-    expect(item.text).toBe('Review evt_0017: "requested deposit refund (SGD 100)"');
+    expect(item.text).toBe('Check the original entry: "requested deposit refund (SGD 100)"');
     expect(r.warnings.join(" ")).toMatch(/could not be verified/);
   });
 
@@ -198,7 +198,7 @@ describe("model-flagged instructions", () => {
         flags: [{ type: "suspicious_instruction", note: "Contains an instruction.", refs: ["evt_0016"] }],
       }),
     ]));
-    expect(r.warnings.join(" ")).toMatch(/Entry evt_0016 was flagged as containing instructions/);
+    expect(r.warnings).toContain("The room 301 entry (Fri 29 May 03:05) was flagged as containing instructions addressed to the handover system; treated as data and not followed. [evt_0016]");
     expect(r.counts.model_flagged_instruction).toBe(1);
   });
 });
@@ -230,7 +230,8 @@ describe("review fixes", () => {
     ]));
     const flag = r.items.find((i) => i.refs.includes("evt_0014"))!.flags.find((f) => f.type === "ambiguous_date")!;
     expect(flag.note).toMatch(/^A date or departure time is unclear/);
-    expect(flag.note).toContain("evt_0014 (Sat 30 May 00:45)");
+    expect(flag.note).toContain("See the entries from Sat 30 May 00:45 and Tue 26 May 23:50.");
+    expect(flag.note).not.toMatch(/evt_/);
     expect(r.counts.flag_note_replaced).toBe(1);
   });
 
@@ -244,7 +245,7 @@ describe("review fixes", () => {
     ], { translations: [{ ref: "log-2026-05-28-10", language: "zh", english: "The guest in 208 says the safe will not open; leaving early tomorrow for a flight." }] }));
     const item = r.items.find((i) => i.refs.includes("log-2026-05-28-10"))!;
     expect(item.flags.map((f) => f.type)).toContain("ambiguous_date");
-    expect(item.flags.find((f) => f.type === "ambiguous_date")!.note).toContain("log-2026-05-28-10");
+    expect(item.flags.find((f) => f.type === "ambiguous_date")!.note).toContain("Night of Wed 27 May");
   });
 });
 
@@ -292,5 +293,27 @@ describe("security review hardening", () => {
   it("a log excerpt with details cannot be filed as filler", () => {
     const r = guard("2026-05-29", out([], { notIncluded: [{ ref: "log-2026-05-28-02", reason: "routine" }, { ref: "log-2026-05-28-03", reason: "filler" }] }));
     expect(r.notIncluded.map((n) => n.ref)).toEqual(["log-2026-05-28-03"]);
+  });
+});
+
+describe("manager-facing wording", () => {
+  it("names entries in plain language and keeps IDs only as a trailing reference", () => {
+    const r = guard("2026-05-30", out([]));
+    const fallback = r.items.find((i) => i.refs[0] === "evt_0023")!;
+    expect(fallback.text).toMatch(/^Not summarised automatically — read the original entry: "Housekeeping found a cracked basin/);
+    expect(fallback.text).not.toMatch(/evt_/);
+    for (const w of r.warnings) expect(w.replace(/\[[^\]]*\]$/, "")).not.toMatch(/evt_|log-20/);
+  });
+
+  it("summarises flagged items by kind", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["evt_0015"],
+        text: "Follow up the breakfast complaint.",
+        evidence: [{ ref: "evt_0015", quote: "guest angry abt breakfast" }],
+        flags: [{ type: "incomplete", note: "Room not recorded.", refs: ["evt_0015"] }],
+      }),
+    ]));
+    expect(r.warnings).toContain("Check before acting — items flagged: 1 incomplete.");
   });
 });

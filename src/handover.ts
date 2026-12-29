@@ -128,7 +128,7 @@ export async function generateHandover(req: HandoverRequest, deps: HandoverDeps,
   const suspicious = new Set(timeline.sources.filter((s) => looksLikeInstruction(s.text)).map((s) => s.id));
   if (suspicious.size) {
     log.warn({ event: "handover.injection", refs: [...suspicious] }, "instruction-like content in sources");
-    for (const id of suspicious) warnings.push(injectionWarning(id));
+    for (const id of suspicious) warnings.push(injectionWarning(timeline.sources.find((x) => x.id === id)!));
   }
 
   const key = cacheKey(deps, req, timeline);
