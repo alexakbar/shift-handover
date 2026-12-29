@@ -447,7 +447,10 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
     ctx.warnings.push(`${replaced.length} item(s) could not be verified against the sources and show the source text instead (${replaced.map((i) => i.id).join(", ")}).`);
   }
   if (fallbackIds.length) {
-    ctx.warnings.push(`${fallbackIds.length} entr${fallbackIds.length === 1 ? "y was" : "ies were"} not summarised automatically and are listed for manual review (${fallbackIds.join(", ")}).`);
+    const one = fallbackIds.length === 1;
+    ctx.warnings.push(
+      `${fallbackIds.length} entr${one ? "y was" : "ies were"} not summarised automatically and ${one ? "is" : "are"} listed for manual review (${fallbackIds.join(", ")}).`,
+    );
   }
   const dropped = ctx.counts.item_dropped ?? 0;
   if (dropped) ctx.warnings.push(`${dropped} generated item(s) cited no valid source and were discarded.`);
