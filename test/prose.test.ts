@@ -60,3 +60,22 @@ describe("prose parsing", () => {
     expect(headingMorning("Night of 31 Dec", "2027-01-01")!.shiftMorning).toBe("2027-01-01");
   });
 });
+
+describe("prose parsing performance", () => {
+  it("parses pathological heading lines in linear time", async () => {
+    const { headingText } = await import("../src/prose.js");
+    expect(headingText("## Night of 27 May ##")).toBe("Night of 27 May");
+    expect(headingText("# C# notes")).toBe("C# notes");
+    expect(headingText("#hashtag")).toBeNull();
+    const attacks = [
+      `# a${" ".repeat(100_000)}x`,
+      `# a${"#".repeat(100_000)}`,
+      `## ${" \t".repeat(50_000)}`,
+    ];
+    for (const text of attacks) {
+      const t0 = performance.now();
+      parseProse(text, "2026-05-30");
+      expect(performance.now() - t0).toBeLessThan(200);
+    }
+  });
+});

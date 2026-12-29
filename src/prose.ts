@@ -98,7 +98,23 @@ export function headingMorning(heading: string, reference: string): { shiftMorni
   return { shiftMorning: addDays(dates[0]!.date, 1), warnings };
 }
 
-const HEADING = /^#{1,6}\s+(.*?)\s*#*\s*$/;
+const HEADING_PREFIX = /^#{1,6}[ \t]+/;
+
+/**
+ * Markdown ATX heading text, or null. Linear on purpose: a backtracking regex here was a ReDoS
+ * (a long heading line of spaces blocked the event loop for hours).
+ */
+export function headingText(line: string): string | null {
+  const prefix = HEADING_PREFIX.exec(line);
+  if (!prefix) return null;
+  let end = line.length;
+  while (end > prefix[0].length && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
+  let hashes = end;
+  while (hashes > prefix[0].length && line[hashes - 1] === "#") hashes--;
+  // A closing run of '#' counts only when separated by whitespace (or it is the whole text).
+  if (hashes < end && (hashes === prefix[0].length || line[hashes - 1] === " " || line[hashes - 1] === "\t")) end = hashes;
+  return line.slice(prefix[0].length, end).trim();
+}
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,3}[.)])\s+/;
 
@@ -116,7 +132,7 @@ function blocksToExcerpts(lines: Line[], source: string): { start: number; end: 
     current = null;
   };
   for (const line of lines) {
-    if (!line.text.trim() || RULE.test(line.text) || HEADING.test(line.text)) {
+    if (!line.text.trim() || RULE.test(line.text) || headingText(line.text) !== null) {
       flush();
       continue;
     }
@@ -159,11 +175,11 @@ export function parseProse(input: string, morningDate: string): ProseResult {
   const sections: { morning: string; label: string; lines: Line[] }[] = [];
   let current: { morning: string; label: string; lines: Line[] } | null = null;
   for (const line of lines) {
-    const h = HEADING.exec(line.text);
-    const dated = h ? headingMorning(h[1]!, morningDate) : null;
+    const h = line.text.length <= 500 ? headingText(line.text) : null;
+    const dated = h ? headingMorning(h, morningDate) : null;
     if (h && dated) {
       result.warnings.push(...dated.warnings);
-      current = { morning: dated.shiftMorning, label: h[1]!.trim(), lines: [] };
+      current = { morning: dated.shiftMorning, label: h, lines: [] };
       sections.push(current);
     } else if (current) {
       current.lines.push(line);
