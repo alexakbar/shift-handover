@@ -67,7 +67,9 @@ function hasNumber(corpus: string, token: string): boolean {
 }
 
 function sourceCorpus(s: Source, translation?: Translation): string {
-  return [s.text, s.when, s.night, s.room, s.guest, s.type, dateLabel(s.shiftMorning), translation?.english]
+  // Translations are model output, so they never count as support for a number.
+  void translation;
+  return [s.text, s.when, s.night, s.room, s.guest, s.type, dateLabel(s.shiftMorning)]
     .filter(Boolean)
     .join(" \n ")
     .replace(/(\d),(?=\d{3}\b)/g, "$1");
@@ -90,6 +92,15 @@ function relatedToThread(resolver: Source, cited: Source[]): boolean {
 
 const DEPARTURE = /\b(check(s|ing)?[\s-]?out|checkout|leav(e|es|ing)|depart(s|ing|ure)?|flight)\b|退房|离开|赶飞机|check-out/i;
 const RELATIVE_DATE = /\b(tomorrow|tonight|today|this morning|later today|day after)\b|明天|明早|今天|今晚|后天|一早|besok|hari ini|nanti/i;
+
+const RESOLUTION_WORD =
+  /\b(fixed|resolved|settled|settle|repaired|stopped|completed|done|paid|collected|cleared|closed|refunded|returned|solved|sorted out|handled)\b|解决|修好|处理好|搞定|已收|selesai|beres|lunas|sudah diperbaiki/i;
+
+/** A log excerpt resolves a thread only if it names one of the thread's rooms (when it has any). */
+function logMatchesThreadRooms(log: Source, cited: Source[]): boolean {
+  const rooms = [...new Set(cited.filter((c) => c.id !== log.id && c.room).map((c) => c.room!.trim()))];
+  return rooms.length === 0 || rooms.some((r) => new RegExp(`(?<![\\d])${r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d])`).test(log.text));
+}
 
 const FLAG_NOTE_FALLBACK: Record<FlagType, string> = {
   contradiction: "The cited entries disagree; compare them before acting.",
@@ -205,8 +216,20 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     } else {
       const quoted = quoteMatches(thread.resolvedBy.quote, s.text);
       const t = ctx.translations.get(s.id);
-      ok = quoted && !isHedged(thread.resolvedBy.quote) && !isHedged(s.text) && !(t && isHedged(t.english));
-      reason = ok ? "" : quoted ? "resolution is hedged" : "resolution quote not found in source";
+      const q = thread.resolvedBy.quote;
+      const explicit = normalizeForMatch(q).length >= 12 && RESOLUTION_WORD.test(q);
+      const hedged = isHedged(q) || isHedged(s.text) || !!(t && isHedged(t.english));
+      const related = logMatchesThreadRooms(s, [...cited, s]);
+      ok = quoted && explicit && !hedged && related;
+      reason = ok
+        ? ""
+        : !quoted
+          ? "resolution quote not found in source"
+          : !explicit
+            ? "quote does not state a resolution"
+            : hedged
+              ? "resolution is hedged"
+              : "log does not name the thread's room";
     }
     if (ok && s) {
       resolver = s;
@@ -240,7 +263,13 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
 
   // A later open event reopens a resolved thread.
   if (resolver) {
-    const later = cited.filter((s) => (s.sortKey > resolver!.sortKey || (s.sortKey === resolver!.sortKey && s.order > resolver!.order)) && isOpenEvent(s));
+    const r = resolver;
+    const later = cited.filter(
+      (s) =>
+        s.id !== r.id &&
+        isOpenEvent(s) &&
+        (r.kind === "log" ? s.shiftMorning >= r.shiftMorning : s.sortKey > r.sortKey || (s.sortKey === r.sortKey && s.order > r.order)),
+    );
     if (later.length) {
       decision(ctx, "reopened", [resolver.id, ...later.map((s) => s.id)], "later open event after resolution");
       addFlag("reopened", `Recorded as resolved in ${resolver.id}, but a later entry is still open.`, [resolver.id, ...later.map((s) => s.id)]);
@@ -301,6 +330,10 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     decision(ctx, "priority_adjusted", refs, "resolved items are fyi");
     priority = "fyi";
   }
+  if (!resolver && priority === "fyi" && cited.some((s) => s.tonight && isOpenEvent(s))) {
+    decision(ctx, "priority_adjusted", refs, "open entry from tonight is at least pending");
+    priority = "pending";
+  }
   if ((suspicious.length || flags.some((f) => f.type === "suspicious_instruction")) && priority === "fyi") {
     decision(ctx, "priority_adjusted", refs, "suspicious source is at least pending");
     priority = "pending";
@@ -353,14 +386,29 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
   });
 
   // 8. Coverage: every windowed source is cited or explained.
-  const cited = new Set(items.flatMap((i) => i.refs));
+  const mustReport = (s: Source) => s.tonight || isOpenEvent(s) || suspicious.has(s.id);
+  const cited = new Set<string>();
+  for (const item of items) {
+    for (const ref of item.refs) {
+      const s = byId.get(ref)!;
+      const quoted = item.evidence.some((e) => e.ref === ref) || item.resolvedBy?.ref === ref;
+      if (!mustReport(s) || quoted) cited.add(ref);
+      else decision(ctx, "coverage_unquoted", [ref], "entry that must be reported is cited without a verified quote");
+    }
+  }
   const notIncluded: { ref: string; reason: string }[] = [];
   for (const n of output.notIncluded) {
     const s = byId.get(n.ref);
     if (!s || cited.has(n.ref) || notIncluded.some((x) => x.ref === n.ref)) continue;
-    const blocked = s.tonight || isOpenEvent(s) || suspicious.has(s.id) || !n.reason.trim();
+    const loggedDetail = s.kind === "log" && /\d/.test(s.text);
+    const blocked = s.tonight || isOpenEvent(s) || suspicious.has(s.id) || loggedDetail || !n.reason.trim();
     if (blocked) {
-      decision(ctx, "not_included_rejected", [s.id], s.tonight ? "tonight entry" : isOpenEvent(s) ? "open event" : suspicious.has(s.id) ? "suspicious entry" : "no reason");
+      decision(
+        ctx,
+        "not_included_rejected",
+        [s.id],
+        s.tonight ? "tonight entry" : isOpenEvent(s) ? "open event" : suspicious.has(s.id) ? "suspicious entry" : loggedDetail ? "log excerpt with details is not filler" : "no reason",
+      );
       continue;
     }
     notIncluded.push({ ref: s.id, reason: n.reason.trim() });

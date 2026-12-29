@@ -247,3 +247,50 @@ describe("review fixes", () => {
     expect(item.flags.find((f) => f.type === "ambiguous_date")!.note).toContain("log-2026-05-28-10");
   });
 });
+
+describe("security review hardening", () => {
+  it("a vague log quote cannot resolve a thread, and an open tonight entry is never fyi", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["evt_0016", "log-2026-05-28-11"],
+        text: "Guest in room 301 is fine; nothing outstanding.",
+        priority: "fyi",
+        resolvedBy: { ref: "log-2026-05-28-11", quote: "That's it" },
+        evidence: [{ ref: "evt_0016", quote: "said she was okay" }],
+      }),
+    ]));
+    const item = r.items.find((i) => i.refs.includes("evt_0016"))!;
+    expect(item.checks.resolution).toBe("rejected");
+    expect(item.priority).toBe("pending");
+  });
+
+  it("numbers that appear only in a model translation are not evidence", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["log-2026-05-28-08"],
+        text: "Collect the SGD 950 deposit from room 309.",
+        evidence: [{ ref: "log-2026-05-28-08", quote: "Still no deposit on file." }],
+      }),
+    ], { translations: [{ ref: "log-2026-05-28-08", language: "fr", english: "Room 309 owes a 950 deposit." }] }));
+    expect(r.items.find((i) => i.refs.includes("log-2026-05-28-08"))!.checks.textSource).toBe("source_fallback");
+  });
+
+  it("an entry that must be reported needs a quote, not just a ref", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["evt_0013", "evt_0017"],
+        text: "Leak near room 215 resolved.",
+        priority: "fyi",
+        evidence: [{ ref: "evt_0013", quote: "leak stopped" }],
+      }),
+    ]));
+    const fallback = r.items.find((i) => i.checks.textSource === "coverage_fallback" && i.refs[0] === "evt_0017");
+    expect(fallback).toBeDefined();
+    expect(r.counts.coverage_unquoted).toBe(1);
+  });
+
+  it("a log excerpt with details cannot be filed as filler", () => {
+    const r = guard("2026-05-29", out([], { notIncluded: [{ ref: "log-2026-05-28-02", reason: "routine" }, { ref: "log-2026-05-28-03", reason: "filler" }] }));
+    expect(r.notIncluded.map((n) => n.ref)).toEqual(["log-2026-05-28-03"]);
+  });
+});
