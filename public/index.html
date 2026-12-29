@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night-shift handover</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to handover</a>
+  <header class="top">
+    <div class="brand">
+      <p class="eyebrow">Night-shift handover</p>
+      <h1 id="hotel-name" data-testid="hotel-name">Loading…</h1>
+      <p id="window-text" class="window" data-testid="window-text">Loading shift mornings…</p>
+    </div>
+    <div class="controls">
+      <label for="morning">Handover morning</label>
+      <div class="control-row">
+        <select id="morning" data-testid="morning-select"></select>
+        <button id="generate" class="primary" type="button" data-testid="generate">Generate handover</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+
+    <section id="error" class="error-panel" data-testid="error-panel" tabindex="-1" aria-labelledby="error-title" hidden></section>
+
+    <div id="loading" class="loading" data-testid="loading" hidden>
+      <p class="ticker" role="status" aria-live="polite">
+        <span id="ticker-text" aria-hidden="true">Generating handover… 0 s — usually under a minute</span>
+        <span class="sr-only">Generating handover, usually under a minute.</span>
+      </p>
+      <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+
+    <p id="intro" class="intro">Choose a handover morning and press <strong>Generate handover</strong>. The data sent to the service is in the input panel below.</p>
+
+    <div id="result" class="result" hidden></div>
+
+    <details id="input-panel" class="input-panel">
+      <summary>Input data (request body sent to the service)</summary>
+      <p class="hint">Edit to try other input. Generate sends this JSON with the selected morning as <code>morningDate</code>.</p>
+      <label for="input-json">Request body (JSON)</label>
+      <textarea id="input-json" data-testid="input-json" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <div class="control-row">
+        <button id="reset-sample" type="button" data-testid="reset-sample">Reset to sample</button>
+        <p id="input-status" class="input-status" aria-live="polite"></p>
+      </div>
+    </details>
+  </main>
+
+  <footer id="footer" class="footer" data-testid="footer">No handover generated yet.</footer>
+</body>
+</html>
