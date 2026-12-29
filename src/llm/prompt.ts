@@ -3,7 +3,7 @@ import type { Source } from "../sources.js";
 import type { Timeline } from "../sources.js";
 import { dateLabel, formatOffset } from "../time.js";
 
-export const PROMPT_VERSION = "2026-12-29.4";
+export const PROMPT_VERSION = "2026-12-29.5";
 
 export const SYSTEM_PROMPT = `You prepare the morning handover for a hotel front desk. A night shift runs about 23:00-07:00. The morning manager must know within 60 seconds what needs action, what is pending, and what is just FYI.
 
