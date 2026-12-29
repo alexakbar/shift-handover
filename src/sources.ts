@@ -130,7 +130,7 @@ export function buildTimeline(request: HandoverRequest): Timeline {
 }
 
 /** Shift mornings present in the input, latest first (used by the UI's morning selector). */
-export function availableMornings(request: Pick<HandoverRequest, "hotel" | "events" | "proseText">, reference: string): string[] {
+export function availableMornings(request: Pick<HandoverRequest, "hotel" | "events" | "proseText">, fallbackReference: string): string[] {
   const offset = parseOffset(request.hotel.timezone);
   if (offset === null) return [];
   const set = new Set<string>();
@@ -138,6 +138,9 @@ export function availableMornings(request: Pick<HandoverRequest, "hotel" | "even
     const t = parseTimestamp(e.timestamp);
     if (t !== null) set.add(shiftMorning(t, offset));
   }
+  // Year-less prose dates resolve against the feed's own latest morning, not the server clock:
+  // a May log read in December must not jump to next May.
+  const reference = [...set].sort().pop() ?? fallbackReference;
   for (const n of parseProse(request.proseText, reference).nights) set.add(n.shiftMorning);
   return [...set].sort().reverse();
 }

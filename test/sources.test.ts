@@ -55,3 +55,14 @@ describe("windowing", () => {
     ]);
   });
 });
+
+describe("available mornings", () => {
+  it("resolves year-less prose headings against the feed, not the server clock", () => {
+    const r = parseRequest(sampleRequest("2026-05-30"));
+    if (!r.ok) throw new Error("sample invalid");
+    const mornings = availableMornings(r.request, "2026-12-29");
+    expect(mornings[0]).toBe("2026-05-30");
+    expect(mornings).toContain("2026-05-28");
+    expect(mornings.some((m) => m.startsWith("2027"))).toBe(false);
+  });
+});
