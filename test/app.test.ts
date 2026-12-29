@@ -193,3 +193,36 @@ describe("ui safety", () => {
     }
   });
 });
+
+describe("cache durability and coalescing", () => {
+  it("concurrent identical requests share one model call", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const generator = new FakeGenerator(async (i) => {
+      await gate;
+      return fakeOutput(i.user);
+    });
+    const { app } = make(generator);
+    const a = post(app, sampleRequest("2026-05-30"));
+    const b = post(app, sampleRequest("2026-05-30"));
+    const both = Promise.all([a, b]);
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    const [ra, rb] = await both;
+    expect(generator.calls).toBe(1);
+    expect([ra.body.meta.cached, rb.body.meta.cached].sort()).toEqual([false, true]);
+    expect(rb.body.meta.generatedBy).toBe(ra.body.meta.generatedBy);
+  });
+
+  it("persists the cache to a file and reloads it after a restart", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const file = `${mkdtempSync(`${tmpdir()}/sh-cache-`)}/cache.json`;
+    const first = new FakeGenerator();
+    await post(createApp({ generator: first, cache: true, cacheFile: file, rateLimitPerMinute: 1000 }), sampleRequest("2026-05-30"));
+    const second = new FakeGenerator();
+    const res = await post(createApp({ generator: second, cache: true, cacheFile: file, rateLimitPerMinute: 1000 }), sampleRequest("2026-05-30"));
+    expect(res.body.meta.cached).toBe(true);
+    expect(second.calls).toBe(0);
+  });
+});

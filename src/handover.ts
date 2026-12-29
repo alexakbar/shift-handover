@@ -25,11 +25,15 @@ export interface HandoverDeps {
   generator: ThreadGenerator;
   cache: LruCache<CachedGeneration> | null;
   budget: DailyBudget;
+  /** Generations in progress, so concurrent identical requests share one model call. */
+  inflight?: Map<string, Promise<CachedGeneration>>;
 }
 
-interface CachedGeneration {
+export interface CachedGeneration {
   output: ModelOutput;
   model: string;
+  generatedAt: string;
+  requestId: string;
 }
 
 export interface HandoverOptions {
@@ -128,17 +132,37 @@ export async function generateHandover(req: HandoverRequest, deps: HandoverDeps,
 
   const key = cacheKey(deps, req, timeline);
   let generation = !opts.bypassCache ? deps.cache?.get(key) : undefined;
-  const cached = !!generation;
-  log.info({ event: "handover.cache", hit: cached, bypass: opts.bypassCache, enabled: !!deps.cache }, "cache lookup");
+  const pending = !generation && !opts.bypassCache ? deps.inflight?.get(key) : undefined;
+  log.info(
+    { event: "handover.cache", hit: !!generation, joinedInflight: !!pending, bypass: opts.bypassCache, enabled: !!deps.cache, key: key.slice(0, 16) },
+    "cache lookup",
+  );
+  let cached = !!generation;
+  if (!generation && pending) {
+    generation = await pending;
+    cached = true;
+  }
 
   if (!generation) {
     if (!deps.budget.tryConsume()) {
       log.warn({ event: "spend_cap_reached", limit: deps.budget.limit }, "daily generation budget reached");
       throw new BudgetExceededError();
     }
-    const result = await deps.generator.generate({ system: SYSTEM_PROMPT, user: buildUserPrompt(timeline, res.hotel) }, log);
-    generation = { output: result.output, model: result.model };
-    deps.cache?.set(key, generation);
+    const run = deps.generator
+      .generate({ system: SYSTEM_PROMPT, user: buildUserPrompt(timeline, res.hotel) }, log)
+      .then((result): CachedGeneration => {
+        const g = { output: result.output, model: result.model, generatedAt: new Date().toISOString(), requestId: opts.requestId };
+        // A hash of the raw output ties logs to the cached copy without logging guest text.
+        log.info({ event: "llm.output", outputSha256: createHash("sha256").update(JSON.stringify(result.output)).digest("hex").slice(0, 16), threads: result.output.threads.length }, "model output stored");
+        deps.cache?.set(key, g);
+        return g;
+      });
+    deps.inflight?.set(key, run);
+    try {
+      generation = await run;
+    } finally {
+      deps.inflight?.delete(key);
+    }
   }
 
   const guard = runGuard(timeline, generation.output, suspicious, log);
@@ -161,6 +185,8 @@ export async function generateHandover(req: HandoverRequest, deps: HandoverDeps,
     ...res.meta,
     model: generation.model,
     cached,
+    generatedAt: generation.generatedAt,
+    generatedBy: generation.requestId,
     counts: {
       sourcesInWindow: timeline.sources.length,
       tonight: timeline.tonight.length,

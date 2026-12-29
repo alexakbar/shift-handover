@@ -161,7 +161,10 @@ export interface HandoverResponse {
     model: string | null;
     promptVersion: string;
     cached: boolean;
+    /** When the model output was produced (for cached responses: the original generation). */
     generatedAt: string;
+    /** Request ID of the request that triggered the generation (find its logs with this). */
+    generatedBy?: string;
     counts: Record<string, number>;
   };
 }

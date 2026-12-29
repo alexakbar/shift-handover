@@ -26,6 +26,7 @@ declare global {
 export interface AppOptions {
   generator?: ThreadGenerator;
   cache?: boolean;
+  cacheFile?: string;
   maxUncachedPerDay?: number;
   rateLimitPerMinute?: number;
 }
@@ -66,8 +67,9 @@ const morningsSchema = requestSchema.pick({ hotel: true, events: true, proseText
 export function createApp(options: AppOptions = {}) {
   const deps: HandoverDeps = {
     generator: options.generator ?? defaultGenerator(),
-    cache: (options.cache ?? process.env.CACHE !== "off") ? new LruCache(100) : null,
+    cache: (options.cache ?? process.env.CACHE !== "off") ? new LruCache(100, undefined, options.cacheFile ?? process.env.CACHE_FILE) : null,
     budget: new DailyBudget(options.maxUncachedPerDay ?? Number(process.env.MAX_UNCACHED_PER_DAY ?? 25)),
+    inflight: new Map(),
   };
   const sample = loadSample();
 
