@@ -2,9 +2,11 @@
 
 ## Time log (WIB, UTC+7)
 - Planning: 29 Dec 2026 — brief, data and design; no code (plan committed as the first commit)
-- Build: 29 Dec 21:44–22:36 (0h52) — `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; at stop:
-  Tue Dec 29 10:36:22 PM WIB 2026 (after the session export and its leak/language check)
-- Total build time: 0h52 (one continuous work period, no pause)
+- Build: 29 Dec 21:44–22:36 (0h52) and 22:51–22:54 (0h03) — `date` at start: Tue Dec 29 09:44:01
+  PM WIB 2026; first stop: Tue Dec 29 10:36:22 PM WIB 2026; resumed: Tue Dec 29 10:51:34 PM WIB
+  2026; final stop: Tue Dec 29 10:54:18 PM WIB 2026
+- Paused: 22:36–22:51 (15 min, not counted; no work done during the pause)
+- Total build time: 0h55 (work periods only)
 
 ## What I built
 
@@ -235,6 +237,15 @@ item below was fixed, with the commit that fixed it, or is recorded under "Unfin
   bypass is now an explicit `X-Handover-Fresh: 1` header.
 - The English-only injection detector missed an Indonesian "ignore all other items". The model
   flagged it, and the guard now warns for any source the model flags as an instruction.
+
+**Second work period — UX pass.** After the first stop, I reviewed the page as a morning manager
+would instead of against the requirement list. Warnings, fallback items and code-written notes
+named internal source IDs (`evt_0026`, `log-2026-05-28-02`) that mean nothing at 7am. They now name
+the entry ("the room 214 entry (Sat 30 May 02:55)") or quote it, with the ID kept only in the
+evidence panel and as a trailing `[id]` for debugging. The generic "N items are flagged" warning
+now says what kind of doubt there is, and the JSON input editor moved into a muted "For testing"
+section. Not done, and recorded for the live round: preparing each morning's handover in advance
+so the page opens on it instead of a Generate button and a 50-second first run.
 
 ## Production limits and cost
 
