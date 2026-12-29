@@ -92,7 +92,7 @@ export function createApp(options: AppOptions = {}) {
   );
 
   app.get("/healthz", (_req, res) => {
-    res.json({ ok: true, model: deps.generator.model, budgetRemaining: deps.budget.remaining });
+    res.json({ ok: true, model: deps.generator.model });
   });
 
   // Serves the sample as a ready-made POST /handover body, for the UI and for curl.
@@ -107,9 +107,20 @@ export function createApp(options: AppOptions = {}) {
     res.json({ ...sample, morningDate });
   });
 
-  const json = express.json({ limit: "1mb", type: () => true });
+  // Only application/json is parsed: a cross-site "simple" text/plain POST gets no body and a 400.
+  const json = express.json({ limit: "1mb" });
 
-  app.post("/api/mornings", json, (req, res) => {
+  const cheapLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({ error: "rate_limited", message: "Too many requests; try again in a minute.", requestId: req.requestId });
+    },
+  });
+
+  app.post("/api/mornings", cheapLimiter, json, (req, res) => {
     const parsed = morningsSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
