@@ -1,10 +1,11 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { FakeGenerator } from "../src/llm/fake.js";
 import { parseRequest } from "../src/contract.js";
 import { sampleRequest } from "./helpers.js";
 
-const app = createApp();
+const app = createApp({ generator: new FakeGenerator(), rateLimitPerMinute: 1000 });
 const post = (body: string | object, type = "application/json") =>
   request(app).post("/handover").set("Content-Type", type).send(typeof body === "string" ? body : JSON.stringify(body));
 
