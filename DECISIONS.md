@@ -2,9 +2,9 @@
 
 ## Time log (WIB, UTC+7)
 - Planning: 29 Dec 2026 — brief, data and design; no code (plan committed as the first commit)
-- Build: 29 Dec 21:44–22:31 (0h47) — `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; at stop:
-  Tue Dec 29 10:31:34 PM WIB 2026
-- Total build time: 0h47 (one continuous work period, no pause)
+- Build: 29 Dec 21:44–22:36 (0h52) — `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; at stop:
+  Tue Dec 29 10:36:22 PM WIB 2026 (after the session export and its leak/language check)
+- Total build time: 0h52 (one continuous work period, no pause)
 
 ## What I built
 
@@ -333,11 +333,14 @@ Walked against the plan's traceability table (R1–R33). Evidence is a test, a c
 | R27 structured logs | README "Debugging a bad handover"; log test asserts request ID, hotel, morning and no guest text | met |
 | R28 deployed, curl | `https://shift-handover.wingman.web.id`, README curl run against it | met |
 | R29–R31 history, agent instructions, DECISIONS | GitHub history (one commit per change), `CLAUDE.md` + `AGENTS.md`, this file | met |
-| R32 AI conversation export | exported from the build session and attached to the submission email (not in the repo) | by the submitter |
+| R32 AI conversation export | Markdown export of this build session, from the `/goal` instruction to the final commit, generated from the session transcript. It is attached to the submission email, not committed. API key and other secrets redacted; output listing unrelated projects on the shared VPS omitted; the security review report (written in Indonesian by the subagent) translated to English | met |
 | R33 start/stop times | time log at the top | met |
 
 **Leak and language check.**
 - `git grep` and `git log -p` find no API key or private key, and nothing from unrelated projects.
+- The session export was scanned the same way: zero matches for keys or unrelated projects.
+  Non-English text in it is quoted source data only: the Chinese sample entries and the Indonesian
+  adversarial test feed.
 - Text outside `data/` is English, with two exceptions:
   - detection patterns in `src/guard.ts` / `src/sources.ts` that match staff-written Chinese and
     Indonesian source text (hedges, departure, resolution words);
