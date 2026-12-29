@@ -40,13 +40,13 @@
       <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
     </div>
 
-    <p id="intro" class="intro">Choose a handover morning and press <strong>Generate handover</strong>. The data sent to the service is in the input panel below.</p>
+    <p id="intro" class="intro">Choose a handover morning and press <strong>Generate handover</strong>.</p>
 
     <div id="result" class="result" hidden></div>
 
     <details id="input-panel" class="input-panel">
-      <summary>Input data (request body sent to the service)</summary>
-      <p class="hint">Edit to try other input. Generate sends this JSON with the selected morning as <code>morningDate</code>.</p>
+      <summary>For testing: edit the input data</summary>
+      <p class="hint">Not needed for daily use. Edit the request body to try other input; Generate sends it with the selected morning as <code>morningDate</code>.</p>
       <label for="input-json">Request body (JSON)</label>
       <textarea id="input-json" data-testid="input-json" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
       <div class="control-row">

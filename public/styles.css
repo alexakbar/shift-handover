@@ -163,8 +163,8 @@ details.collapsed[open] { padding-bottom: .5rem; }
 .error-panel button { margin-top: .5rem; }
 
 /* Input panel */
-.input-panel { margin-top: 2rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0 1rem .75rem; }
-.input-panel > summary { font-weight: 600; }
+.input-panel { margin-top: 3rem; background: transparent; border: 1px dashed var(--line); border-radius: 6px; padding: 0 1rem .75rem; }
+.input-panel > summary { font-weight: 400; color: var(--muted); font-size: .9rem; }
 .input-panel label { display: block; font-weight: 600; margin: .5rem 0 .25rem; }
 .hint { color: var(--muted); margin: .25rem 0; }
 textarea {
