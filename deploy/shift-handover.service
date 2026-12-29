@@ -11,9 +11,15 @@ WorkingDirectory=/opt/shift-handover
 EnvironmentFile=/etc/shift-handover.env
 Environment=PORT=8090
 Environment=HOST=127.0.0.1
+# Generated handovers survive restarts (paid-for model output is not thrown away on deploy).
+StateDirectory=shift-handover
+StateDirectoryMode=0700
+Environment=CACHE_FILE=/var/lib/shift-handover/cache.json
 ExecStart=/usr/bin/node dist/server.js
 Restart=on-failure
 RestartSec=3
+# Let in-flight model calls finish on deploy (the server drains on SIGTERM).
+TimeoutStopSec=200
 MemoryMax=300M
 # Hardening: the service only needs to read its own code and talk to the network.
 NoNewPrivileges=true
