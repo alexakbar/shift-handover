@@ -391,7 +391,10 @@ export function runGuard(timeline: Timeline, output: ModelOutput, suspicious: Se
   });
 
   // 8. Coverage: every windowed source is cited or explained.
-  const mustReport = (s: Source) => s.tonight || isOpenEvent(s) || suspicious.has(s.id);
+  // Tonight's entries and suspicious ones must be quoted by the item that claims them (so a tonight
+  // safety event cannot hide inside an unrelated item). Earlier entries may be cited as thread
+  // context without a quote; requiring one created duplicate "still open" cards for resolved issues.
+  const mustReport = (s: Source) => s.tonight || suspicious.has(s.id);
   const cited = new Set<string>();
   for (const item of items) {
     for (const ref of item.refs) {

@@ -29,6 +29,10 @@ const flagTypes = (i: HandoverItem) => i.flags.map((f) => f.type);
 const allText = (h: HandoverResponse) => h.items.map((i) => i.text).join("\n");
 
 function invariants(h: HandoverResponse, sourcesInWindow: number) {
+  // The leak (evt_0008 -> evt_0013) must never appear open, in any item.
+  for (const i of h.items.filter((x) => x.refs.includes("evt_0008") || x.refs.includes("evt_0013"))) {
+    expect(i.state, i.text).not.toBe("still_open");
+  }
   const covered = new Set([...h.items.flatMap((i) => i.refs), ...h.notIncluded.map((n) => n.ref)]);
   expect(covered.size).toBe(sourcesInWindow);
   for (const i of h.items) {

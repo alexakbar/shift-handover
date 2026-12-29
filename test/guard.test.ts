@@ -317,3 +317,18 @@ describe("manager-facing wording", () => {
     expect(r.warnings).toContain("Check before acting — items flagged: 1 incomplete.");
   });
 });
+
+describe("thread context", () => {
+  it("an earlier open entry cited as context without a quote does not create a duplicate card", () => {
+    const r = guard("2026-05-29", out([
+      thread({
+        refs: ["evt_0008", "log-2026-05-28-05", "evt_0013"],
+        text: "2nd floor corridor leak near room 215 resolved.",
+        priority: "fyi",
+        evidence: [{ ref: "evt_0013", quote: "leak stopped, area mopped and dry" }],
+      }),
+    ]));
+    expect(r.items.filter((i) => i.refs.includes("evt_0008"))).toHaveLength(1);
+    expect(r.items.find((i) => i.refs.includes("evt_0008"))!.state).toBe("newly_resolved");
+  });
+});
