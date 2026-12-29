@@ -202,3 +202,48 @@ describe("model-flagged instructions", () => {
     expect(r.counts.model_flagged_instruction).toBe(1);
   });
 });
+
+describe("review fixes", () => {
+  it("does not let another room's resolved event close a thread", () => {
+    const r = guard("2026-05-30", out([
+      thread({
+        refs: ["evt_0007", "evt_0014", "evt_0020"],
+        text: "Room 309 deposit SGD 100 collected.",
+        priority: "fyi",
+        resolvedBy: { ref: "evt_0020", quote: "Deposit SGD 100 taken on card." },
+        evidence: [{ ref: "evt_0020", quote: "Deposit SGD 100 taken on card." }],
+      }),
+    ]));
+    const item = r.items.find((i) => i.refs.includes("evt_0014"))!;
+    expect(item.checks.resolution).toBe("rejected");
+    expect(item.state).toBe("still_open");
+  });
+
+  it("keeps a useful flag note when the model's note has an unsupported number", () => {
+    const r = guard("2026-05-30", out([
+      thread({
+        refs: ["evt_0014", "evt_0006"],
+        text: "Collect the SGD 100 deposit for room 309 before checkout.",
+        evidence: [{ ref: "evt_0014", quote: "The SGD 100 deposit was never collected" }],
+        flags: [{ type: "ambiguous_date", note: "Checkout could be Sun 31 May.", refs: ["evt_0014", "evt_0006"] }],
+      }),
+    ]));
+    const flag = r.items.find((i) => i.refs.includes("evt_0014"))!.flags.find((f) => f.type === "ambiguous_date")!;
+    expect(flag.note).toMatch(/^A date or departure time is unclear/);
+    expect(flag.note).toContain("evt_0014 (Sat 30 May 00:45)");
+    expect(r.counts.flag_note_replaced).toBe(1);
+  });
+
+  it("always flags a relative departure date, even when the model does not", () => {
+    const r = guard("2026-05-30", out([
+      thread({
+        refs: ["log-2026-05-28-10"],
+        text: "Arrange a safe company for room 208.",
+        evidence: [{ ref: "log-2026-05-28-10", quote: "208 房的客人" }],
+      }),
+    ], { translations: [{ ref: "log-2026-05-28-10", language: "zh", english: "The guest in 208 says the safe will not open; leaving early tomorrow for a flight." }] }));
+    const item = r.items.find((i) => i.refs.includes("log-2026-05-28-10"))!;
+    expect(item.flags.map((f) => f.type)).toContain("ambiguous_date");
+    expect(item.flags.find((f) => f.type === "ambiguous_date")!.note).toContain("log-2026-05-28-10");
+  });
+});

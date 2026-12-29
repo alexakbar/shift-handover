@@ -67,7 +67,7 @@ function hasNumber(corpus: string, token: string): boolean {
 }
 
 function sourceCorpus(s: Source, translation?: Translation): string {
-  return [s.text, s.when, s.night, s.room, s.guest, s.type, s.timestamp, dateLabel(s.shiftMorning), translation?.english]
+  return [s.text, s.when, s.night, s.room, s.guest, s.type, dateLabel(s.shiftMorning), translation?.english]
     .filter(Boolean)
     .join(" \n ")
     .replace(/(\d),(?=\d{3}\b)/g, "$1");
@@ -76,6 +76,32 @@ function sourceCorpus(s: Source, translation?: Translation): string {
 function isHedged(text: string): boolean {
   return HEDGES.some((h) => h.test(text));
 }
+
+/**
+ * A resolving event must plausibly belong to the thread: when it names a room and the thread's
+ * other sources name rooms, one must match. Stops an unrelated "resolved" event (e.g. another
+ * room's deposit) from closing a thread.
+ */
+function relatedToThread(resolver: Source, cited: Source[]): boolean {
+  if (!resolver.room) return true;
+  const rooms = cited.filter((c) => c.id !== resolver.id && c.room).map((c) => c.room!.trim().toLowerCase());
+  return rooms.length === 0 || rooms.includes(resolver.room.trim().toLowerCase());
+}
+
+const DEPARTURE = /\b(check(s|ing)?[\s-]?out|checkout|leav(e|es|ing)|depart(s|ing|ure)?|flight)\b|退房|离开|赶飞机|check-out/i;
+const RELATIVE_DATE = /\b(tomorrow|tonight|today|this morning|later today|day after)\b|明天|明早|今天|今晚|后天|一早|besok|hari ini|nanti/i;
+
+const FLAG_NOTE_FALLBACK: Record<FlagType, string> = {
+  contradiction: "The cited entries disagree; compare them before acting.",
+  incomplete: "A cited entry is missing key details; check the source.",
+  ambiguous_date: "A date or departure time is unclear or relative to when it was written; confirm it.",
+  unverified_claim: "A claim in the cited entries could not be confirmed; check the source.",
+  assumption: "A cited entry records an assumption, not a confirmed outcome.",
+  suspicious_instruction: "Contains instructions addressed to the handover system; treated as data and not followed.",
+  translated: "Source not in English.",
+  reopened: "Recorded as resolved, but a later entry is still open.",
+  unprocessed: "This entry was not summarised automatically; read the source.",
+};
 
 function isOpenEvent(s: Source): boolean {
   return s.kind === "event" && s.status !== "resolved";
@@ -174,8 +200,8 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
     let reason = "";
     if (!s) reason = "resolving source not in window";
     else if (s.kind === "event") {
-      ok = s.status === "resolved";
-      reason = ok ? "" : `event status is ${s.status}`;
+      ok = s.status === "resolved" && relatedToThread(s, [...cited, s]);
+      reason = ok ? "" : s.status !== "resolved" ? `event status is ${s.status}` : "resolving event is for a different room";
     } else {
       const quoted = quoteMatches(thread.resolvedBy.quote, s.text);
       const t = ctx.translations.get(s.id);
@@ -198,8 +224,12 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
   } else {
     const latest = cited[cited.length - 1]!;
     if (latest.kind === "event" && latest.status === "resolved") {
-      resolver = latest;
-      resolution = "accepted";
+      if (relatedToThread(latest, cited)) {
+        resolver = latest;
+        resolution = "accepted";
+      } else {
+        decision(ctx, "resolution_rejected", [latest.id], "latest resolved event is for a different room");
+      }
     }
   }
 
@@ -236,8 +266,24 @@ function verifyThread(ctx: Ctx, thread: ModelThread, index: number): HandoverIte
   for (const f of thread.flags) {
     const flagRefs = f.refs.filter((r) => refs.includes(r));
     let note = f.note.trim();
-    if (!detailsSupported(ctx, note, cited).ok) note = "See the cited sources.";
+    const noteCheck = detailsSupported(ctx, note, cited);
+    if (!note || !noteCheck.ok) {
+      decision(ctx, "flag_note_replaced", flagRefs.length ? flagRefs : refs, noteCheck.reason ?? "empty note");
+      const where = (flagRefs.length ? flagRefs : refs).map((r) => `${r} (${ctx.byId.get(r)!.when})`).join(", ");
+      note = `${FLAG_NOTE_FALLBACK[f.type]} See ${where}.`;
+    }
     addFlag(f.type, note, flagRefs.length ? flagRefs : refs);
+  }
+  // Backstop: a departure stated relative to when it was written ("leaving tomorrow") is always
+  // flagged, whether or not the model noticed.
+  const relative = cited.filter((s) => DEPARTURE.test(s.text) && RELATIVE_DATE.test(s.text));
+  if (relative.length && !flags.some((f) => f.type === "ambiguous_date")) {
+    decision(ctx, "flag_added", relative.map((s) => s.id), "relative departure date");
+    addFlag(
+      "ambiguous_date",
+      `Departure is given relative to when the entry was written (${relative.map((s) => `${s.id}, ${s.when}`).join("; ")}); confirm the actual date.`,
+      relative.map((s) => s.id),
+    );
   }
   const foreign = cited.filter((s) => isNonEnglish(ctx, s));
   if (foreign.length) {
