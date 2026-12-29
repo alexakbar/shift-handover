@@ -1,0 +1,32 @@
+[Unit]
+Description=Shift handover service (night-shift handover generator)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shifthandover
+Group=shifthandover
+WorkingDirectory=/opt/shift-handover
+EnvironmentFile=/etc/shift-handover.env
+Environment=PORT=8090
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node dist/server.js
+Restart=on-failure
+RestartSec=3
+MemoryMax=300M
+# Hardening: the service only needs to read its own code and talk to the network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=shift-handover
+
+[Install]
+WantedBy=multi-user.target
