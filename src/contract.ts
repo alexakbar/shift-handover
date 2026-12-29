@@ -6,14 +6,17 @@ import { parseDate, parseOffset, parseTimestamp } from "./time.js";
 export const MAX_EVENTS = 2000;
 export const MAX_PROSE_CHARS = 100_000;
 
-const nullableString = z.string().nullable().optional();
+export const MAX_DESCRIPTION_CHARS = 4000;
+const SHORT = 200;
+const nullableString = z.string().max(SHORT).nullable().optional();
 
-export const eventSchema = z.looseObject({
-  id: z.string().trim().min(1, "must be a non-empty string"),
+// Unknown fields are stripped (accepted and ignored), never passed on.
+export const eventSchema = z.object({
+  id: z.string().trim().min(1, "must be a non-empty string").max(100),
   timestamp: z
     .string()
     .refine((v) => parseTimestamp(v) !== null, "must be an ISO 8601 timestamp with an offset (Z or ±HH:MM) and a valid calendar date"),
-  description: z.string(),
+  description: z.string().max(MAX_DESCRIPTION_CHARS),
   type: nullableString,
   room: nullableString,
   guest: nullableString,
@@ -21,9 +24,9 @@ export const eventSchema = z.looseObject({
 });
 
 export const requestSchema = z.object({
-  hotel: z.looseObject({
-    id: z.string().trim().min(1, "must be a non-empty string"),
-    name: z.string().optional(),
+  hotel: z.object({
+    id: z.string().trim().min(1, "must be a non-empty string").max(100),
+    name: z.string().max(SHORT).optional(),
     timezone: z.string().refine((v) => parseOffset(v) !== null, "must be an offset like +08:00"),
   }),
   events: z.array(eventSchema).max(MAX_EVENTS),

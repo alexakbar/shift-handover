@@ -7,13 +7,14 @@ import { createApp } from "../../src/app.js";
 import type { HandoverItem, HandoverResponse } from "../../src/contract.js";
 import { sampleRequest } from "../helpers.js";
 
-const app = createApp({ cache: false, rateLimitPerMinute: 1000, maxUncachedPerDay: 100 });
+// LIVE_URL=https://... runs the same checks against a deployment instead of an in-process app.
+const app = process.env.LIVE_URL ?? createApp({ cache: false, rateLimitPerMinute: 1000, maxUncachedPerDay: 100 });
 const outDir = process.env.LIVE_OUT ?? "/tmp/shift-handover-live";
 
 async function run(morning: string): Promise<HandoverResponse> {
   const res = await request(app).post("/handover").send(sampleRequest(morning));
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(`${outDir}/${morning}-${process.env.ANTHROPIC_MODEL ?? "default"}.json`, JSON.stringify(res.body, null, 2));
+  writeFileSync(`${outDir}/${morning}-${process.env.LIVE_URL ? "deployed" : (process.env.ANTHROPIC_MODEL ?? "default")}.json`, JSON.stringify(res.body, null, 2));
   expect(res.status, JSON.stringify(res.body).slice(0, 300)).toBe(200);
   return res.body as HandoverResponse;
 }
@@ -91,6 +92,9 @@ describe.runIf(process.env.LIVE)("live acceptance", () => {
     const leak = citing(h, "evt_0013");
     if (leak.length) expect(leak[0]!.state).toBe("resolved_earlier");
     else expect(h.notIncluded.map((n) => n.ref)).toContain("evt_0013");
-    expect(one(h, "log-2026-05-28-10").state).toBe("still_open");
+    const safe = one(h, "log-2026-05-28-10");
+    expect(safe.state).toBe("still_open");
+    expect(flagTypes(safe)).toContain("ambiguous_date");
+    expect(note.text).not.toMatch(/no credit (was )?applied/i);
   });
 });

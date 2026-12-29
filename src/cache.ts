@@ -60,21 +60,31 @@ export class LruCache<V> {
   }
 }
 
-/** Process-wide cap on uncached model calls per UTC day, to protect the API credit. */
+/**
+ * Caps uncached model calls per UTC day, process-wide and per client IP, to protect the API
+ * credit: one client cannot spend everyone's budget by varying a character or forcing fresh runs.
+ */
 export class DailyBudget {
   private day = "";
   private used = 0;
+  private perIp = new Map<string, number>();
 
-  constructor(readonly limit: number) {}
+  constructor(
+    readonly limit: number,
+    readonly perIpLimit = limit,
+  ) {}
 
-  tryConsume(now = new Date()): boolean {
+  tryConsume(ip?: string, now = new Date()): boolean {
     const day = now.toISOString().slice(0, 10);
     if (day !== this.day) {
       this.day = day;
       this.used = 0;
+      this.perIp.clear();
     }
-    if (this.used >= this.limit) return false;
+    const mine = ip ? (this.perIp.get(ip) ?? 0) : 0;
+    if (this.used >= this.limit || (ip && mine >= this.perIpLimit)) return false;
     this.used++;
+    if (ip) this.perIp.set(ip, mine + 1);
     return true;
   }
 

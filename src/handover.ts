@@ -41,6 +41,7 @@ export interface HandoverOptions {
   bypassCache: boolean;
   inputWarnings: string[];
   log: Logger;
+  clientIp?: string;
 }
 
 function cacheKey(deps: HandoverDeps, req: HandoverRequest, timeline: Timeline): string {
@@ -49,7 +50,7 @@ function cacheKey(deps: HandoverDeps, req: HandoverRequest, timeline: Timeline):
     .map((s) => [s.id, s.kind, s.text, s.timestamp ?? s.night, s.room, s.guest, s.type, s.status]);
   return createHash("sha256")
     .update(
-      JSON.stringify([PROMPT_VERSION, deps.generator.model, deps.generator.effort, req.morningDate, req.hotel.id, req.hotel.timezone, sources]),
+      JSON.stringify([PROMPT_VERSION, deps.generator.model, deps.generator.effort, req.morningDate, req.hotel.id, req.hotel.name ?? "", req.hotel.timezone, sources]),
     )
     .digest("hex");
 }
@@ -144,7 +145,7 @@ export async function generateHandover(req: HandoverRequest, deps: HandoverDeps,
   }
 
   if (!generation) {
-    if (!deps.budget.tryConsume()) {
+    if (!deps.budget.tryConsume(opts.clientIp)) {
       log.warn({ event: "spend_cap_reached", limit: deps.budget.limit }, "daily generation budget reached");
       throw new BudgetExceededError();
     }
@@ -154,7 +155,8 @@ export async function generateHandover(req: HandoverRequest, deps: HandoverDeps,
         const g = { output: result.output, model: result.model, generatedAt: new Date().toISOString(), requestId: opts.requestId };
         // A hash of the raw output ties logs to the cached copy without logging guest text.
         log.info({ event: "llm.output", outputSha256: createHash("sha256").update(JSON.stringify(result.output)).digest("hex").slice(0, 16), threads: result.output.threads.length }, "model output stored");
-        deps.cache?.set(key, g);
+        // A forced fresh run is not written back: it must not replace what other clients get.
+        if (!opts.bypassCache) deps.cache?.set(key, g);
         return g;
       });
     deps.inflight?.set(key, run);

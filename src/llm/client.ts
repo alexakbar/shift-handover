@@ -49,7 +49,7 @@ export class AnthropicGenerator implements ThreadGenerator {
     this.model = opts.model ?? process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5";
     const effort = (opts.effort ?? process.env.ANTHROPIC_EFFORT ?? "medium") as Effort;
     this.effort = ["low", "medium", "high", "xhigh", "max"].includes(effort) ? effort : "medium";
-    this.client = apiKey ? new Anthropic({ apiKey, timeout: opts.timeoutMs ?? 150_000, maxRetries: 2 }) : null;
+    this.client = apiKey ? new Anthropic({ apiKey, timeout: opts.timeoutMs ?? 150_000, maxRetries: 1 }) : null;
   }
 
   async generate(input: GenerationInput, log: Logger): Promise<GenerationResult> {
@@ -63,7 +63,7 @@ export class AnthropicGenerator implements ThreadGenerator {
       try {
         const stream = this.client.messages.stream({
           model: this.model,
-          max_tokens: 32_000,
+          max_tokens: 16_000,
           system: input.system,
           messages: [{ role: "user", content: input.user }],
           output_config: { effort: this.effort, format: zodOutputFormat(modelOutputSchema) },

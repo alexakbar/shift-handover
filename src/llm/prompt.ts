@@ -45,7 +45,8 @@ export function buildUserPrompt(timeline: Timeline, hotel: { id: string; name: s
   const tag = `sources-${randomBytes(4).toString("hex")}`;
   const lines = timeline.sources.map(serializeSource).join("\n");
   return [
-    `Hotel: ${hotel.name} (${hotel.id}), timezone UTC${formatOffset(timeline.offsetMinutes)}.`,
+    // Hotel fields come from the request too: JSON-encoded so they cannot add lines to the prompt.
+    `Hotel: ${JSON.stringify({ id: hotel.id, name: hotel.name })}, timezone UTC${formatOffset(timeline.offsetMinutes)}.`,
     `Handover morning: ${dateLabel(timeline.morningDate)}. Tonight's shift: ${timeline.window.from} to ${timeline.window.to}.`,
     `Entries after the shift end have already been removed. Entries with tonight=true were logged during tonight's shift; the rest is earlier history.`,
     `Event status values are what staff recorded and may be wrong; the text is the evidence.`,

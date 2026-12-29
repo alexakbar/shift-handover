@@ -1,7 +1,10 @@
 // Browser flows against the real server with the fake generator (deterministic, no API credit).
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "docs/screenshots";
+// Fake-generator screenshots stay out of the repo; docs/screenshots comes from live-url.spec.ts.
+const shots = "test-results/screenshots";
+
+test.skip(!!process.env.E2E_BASE_URL, "fake-generator flows run against the local server only");
 
 async function open(page: Page) {
   await page.goto("/");

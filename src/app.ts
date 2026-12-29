@@ -27,6 +27,7 @@ export interface AppOptions {
   generator?: ThreadGenerator;
   cache?: boolean;
   cacheFile?: string;
+  maxUncachedPerIpPerDay?: number;
   maxUncachedPerDay?: number;
   rateLimitPerMinute?: number;
 }
@@ -68,7 +69,10 @@ export function createApp(options: AppOptions = {}) {
   const deps: HandoverDeps = {
     generator: options.generator ?? defaultGenerator(),
     cache: (options.cache ?? process.env.CACHE !== "off") ? new LruCache(100, undefined, options.cacheFile ?? process.env.CACHE_FILE) : null,
-    budget: new DailyBudget(options.maxUncachedPerDay ?? Number(process.env.MAX_UNCACHED_PER_DAY ?? 25)),
+    budget: new DailyBudget(
+      options.maxUncachedPerDay ?? Number(process.env.MAX_UNCACHED_PER_DAY ?? 25),
+      options.maxUncachedPerIpPerDay ?? Number(process.env.MAX_UNCACHED_PER_IP_PER_DAY ?? 6),
+    ),
     inflight: new Map(),
   };
   const sample = loadSample();
@@ -164,6 +168,7 @@ export function createApp(options: AppOptions = {}) {
         bypassCache: /no-cache/i.test(req.get("cache-control") ?? ""),
         inputWarnings: parsed.warnings,
         log,
+        clientIp: req.ip,
       });
       res.json(handover);
     } catch (err) {
