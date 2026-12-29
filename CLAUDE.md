@@ -41,6 +41,10 @@ npm run build        # tsc -> dist/
 - Generation failure returns a non-success status with no `items` field.
 - The browser view never uses `innerHTML`, `outerHTML` or `insertAdjacentHTML` (a test enforces it).
 - No guest names or source text in logs — IDs and counts only. Never log the API key or headers.
+- Regexes that run on request text must be linear (a backtracking heading regex was a ReDoS).
+- A fresh generation is forced only by `X-Handover-Fresh: 1`; never by `Cache-Control` (browsers
+  send it on their own).
+- Deploy with `deploy-shift-handover.sh` on the VPS (`ssh shift-vps`), never by hand.
 
 ## Working rules
 
