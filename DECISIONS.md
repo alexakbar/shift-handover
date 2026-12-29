@@ -2,11 +2,12 @@
 
 ## Time log (WIB, UTC+7)
 - Planning: 29 Dec 2026 — brief, data and design; no code (plan committed as the first commit)
-- Build: 29 Dec 21:44–22:36 (0h52) and 22:51–22:54 (0h03) — `date` at start: Tue Dec 29 09:44:01
-  PM WIB 2026; first stop: Tue Dec 29 10:36:22 PM WIB 2026; resumed: Tue Dec 29 10:51:34 PM WIB
-  2026; final stop: Tue Dec 29 10:54:18 PM WIB 2026
-- Paused: 22:36–22:51 (15 min, not counted; no work done during the pause)
-- Total build time: 0h55 (work periods only)
+- Build: 29 Dec 21:44–22:36 (0h52), 22:51–22:54 (0h03) and 23:02–23:06 (0h04)
+  - `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; first stop: 10:36:22 PM
+  - resumed 10:51:34 PM, stopped 10:54:18 PM (UX pass)
+  - resumed 11:02:48 PM, final stop 11:06:10 PM (selector chevron, export regenerated)
+- Paused: 22:36–22:51 (15 min) and 22:54–23:02 (8 min), not counted; no work done during pauses
+- Total build time: 0h59 (work periods only)
 
 ## What I built
 
@@ -244,7 +245,9 @@ named internal source IDs (`evt_0026`, `log-2026-05-28-02`) that mean nothing at
 the entry ("the room 214 entry (Sat 30 May 02:55)") or quote it, with the ID kept only in the
 evidence panel and as a trailing `[id]` for debugging. The generic "N items are flagged" warning
 now says what kind of doubt there is, and the JSON input editor moved into a muted "For testing"
-section. Not done, and recorded for the live round: preparing each morning's handover in advance
+section. In a third short period, the morning selector got a properly spaced chevron (the native
+arrow sat against the border) and the session export was regenerated to cover the UX pass. Not done,
+and recorded for the live round: preparing each morning's handover in advance
 so the page opens on it instead of a Generate button and a 50-second first run.
 
 ## Production limits and cost
@@ -344,7 +347,7 @@ Walked against the plan's traceability table (R1–R33). Evidence is a test, a c
 | R27 structured logs | README "Debugging a bad handover"; log test asserts request ID, hotel, morning and no guest text | met |
 | R28 deployed, curl | `https://shift-handover.wingman.web.id`, README curl run against it | met |
 | R29–R31 history, agent instructions, DECISIONS | GitHub history (one commit per change), `CLAUDE.md` + `AGENTS.md`, this file | met |
-| R32 AI conversation export | Markdown export of this build session, from the `/goal` instruction to the final commit, generated from the session transcript. It is attached to the submission email, not committed. API key and other secrets redacted; output listing unrelated projects on the shared VPS omitted; the security review report (written in Indonesian by the subagent) translated to English | met |
+| R32 AI conversation export | Markdown export of this build session, from the `/goal` instruction through the UX pass, generated from the session transcript (automated stop-hook checks omitted). It is attached to the submission email, not committed. API key and other secrets redacted; output listing unrelated projects on the shared VPS omitted; the security review report (written in Indonesian by the subagent) translated to English | met |
 | R33 start/stop times | time log at the top | met |
 
 **Leak and language check.**
