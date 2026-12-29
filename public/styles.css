@@ -54,7 +54,20 @@ button:hover { background: #eef1f5; }
 button.primary { background: #1f4a8a; border-color: #1f4a8a; color: #fff; font-weight: 600; }
 button.primary:hover { background: #173a6e; }
 button:disabled { background: #6b7280; border-color: #6b7280; color: #fff; cursor: progress; }
-select { min-width: 13rem; max-width: 100%; }
+select {
+  min-width: 13rem;
+  max-width: 100%;
+  /* Own chevron with room to breathe; the native arrow sat against the border. A file, not a data:
+     URI, because the CSP is default-src 'self'. */
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.6rem;
+  background: #fff url("/chevron.svg") no-repeat right .9rem center / .75rem auto;
+}
+select:hover { background-color: #eef1f5; }
+@media (forced-colors: active) {
+  select { appearance: auto; -webkit-appearance: auto; padding-right: .9rem; background-image: none; }
+}
 
 /* Header */
 .top {
