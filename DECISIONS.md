@@ -2,12 +2,14 @@
 
 ## Time log (WIB, UTC+7)
 - Planning: 29 Dec 2026 — brief, data and design; no code (plan committed as the first commit)
-- Build: 29 Dec 21:44–22:36 (0h52), 22:51–22:54 (0h03) and 23:02–23:06 (0h04)
+- Build: 29 Dec 21:44–22:36 (0h52), 22:51–22:54 (0h03), 23:02–23:06 (0h04) and 23:34–23:40 (0h06)
   - `date` at start: Tue Dec 29 09:44:01 PM WIB 2026; first stop: 10:36:22 PM
   - resumed 10:51:34 PM, stopped 10:54:18 PM (UX pass)
-  - resumed 11:02:48 PM, final stop 11:06:10 PM (selector chevron, export regenerated)
-- Paused: 22:36–22:51 (15 min) and 22:54–23:02 (8 min), not counted; no work done during pauses
-- Total build time: 0h59 (work periods only)
+  - resumed 11:02:48 PM, stopped 11:06:10 PM (selector chevron, export regenerated)
+  - resumed 11:34:40 PM, final stop 11:40:17 PM (production switched to Sonnet, fixes, export)
+- Paused: 22:36–22:51 (15 min), 22:54–23:02 (8 min) and 23:06–23:34 (28 min), not counted; no work
+  done during pauses
+- Total build time: 1h05 (work periods only)
 
 ## What I built
 
@@ -111,11 +113,12 @@ Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50):
 
 | Model | Role | Latency | Tokens in / out | Cost | Acceptance (plan §13) |
 |---|---|---|---|---|---|
-| `claude-opus-5-5` | production | 52 s | 7,670 / 6,896 | $0.17 | all hard checks on both mornings (after the rubric fix below) |
-| `claude-sonnet-5-5` | live-test iterations | 38 s | 7,676 / 6,477 | $0.08 | all hard checks on both mornings |
+| `claude-opus-5-5` | final acceptance, first production model | 52 s | 7,670 / 6,896 | $0.17 | all hard checks on both mornings (after the rubric fix below) |
+| `claude-sonnet-5-5` | live-test iterations, **production now** | 38 s | 7,676 / 6,477 | $0.08 | all hard checks on both mornings |
 | `claude-haiku-5-5` | development, wiring | 77 s | 7,589 / 20,937 | $0.01 | reference only (19 threads; not scored) |
 
-- **Production runs Opus 5.5.** Both Opus and Sonnet passed every hard check (facts, states, refs,
+- **Production now runs Sonnet 5.5** (switched after the build, see below). It first ran Opus
+  5.5. Both Opus and Sonnet passed every hard check (facts, states, refs,
   flags, excluded later entries, the must-nots). Opus's texts were a little tighter: it quoted
   "'early tomorrow' (logged night of Wed 27 May)" for the 208 safe, and wrote "Not acted on; no
   credit applied" for the injected note. Its latency (≈40–55 s) is far inside the 150 s timeout. The
@@ -124,9 +127,19 @@ Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50):
 - **The first Opus run disagreed on priority, not on facts.** It ranked the proposed SGD 500 damage
   charge (evt_0023) and the possibly over-billed room 205 as `pending`. The rubric now names "a
   money decision waiting for the manager" as `act`, and both mornings pass on Opus.
-- **Downgrade path:** set `ANTHROPIC_MODEL=claude-sonnet-5-5` when volume makes cost matter. It
-  costs half as much, is faster, and passed the same checks. Across hundreds of hotels a night,
-  this is the first lever, before effort.
+- **Why production moved to Sonnet:** the remaining API credit. Sonnet costs half as much per
+  fresh handover (about $0.08 vs $0.17), is faster (about 20–40 s vs 40–55 s, which reviewers feel
+  while waiting), and the brief sets the bar at grounding, which the guard enforces for any model.
+  That doubles the number of fresh runs reviewers can make on the same credit. Before switching I
+  re-ran the acceptance checks against the live URL on Sonnet. 30 May passed; on 29 May Sonnet
+  labelled the room 205 conflict `unverified_claim` instead of `contradiction`, so the
+  contradiction rule now says a log entry that conflicts with a system record is a contradiction
+  (prompt version .6). The same run exposed a guard regression: the stricter coverage rule turned
+  earlier entries cited without a quote into duplicate cards, one showing the resolved leak as
+  open. The rule was narrowed to tonight's and suspicious entries, and the live test now asserts
+  the leak is never open. Both mornings pass on Sonnet. Opus stays one environment variable away
+  (`ANTHROPIC_MODEL=claude-opus-5-5`) when credit allows; across hundreds of hotels a night,
+  Sonnet is the right default anyway.
 - Haiku spent 21k output tokens (mostly adaptive thinking) on a task Opus did in 7k. That makes it
   the slowest of the three; it was the cheapest only because of its token price.
 - **No runtime fallback between models** (see "What I deliberately skipped").
@@ -252,10 +265,10 @@ so the page opens on it instead of a Generate button and a 50-second first run.
 
 ## Production limits and cost
 
-- Production model `claude-opus-5-5`, effort `medium`. Rate limit 10 POST/min per IP. Daily caps on
-  uncached generations: 12 overall and 6 per IP (`MAX_UNCACHED_PER_DAY`,
-  `MAX_UNCACHED_PER_IP_PER_DAY`), sized at about $0.17 per Opus call to stay inside the remaining
-  API credit. Over the cap: 503 `generation_unavailable`. Cached handovers keep working, and the
+- Production model `claude-sonnet-5-5`, effort `medium`. Rate limit 10 POST/min per IP. Daily caps
+  on uncached generations: 40 overall and 15 per IP (`MAX_UNCACHED_PER_DAY`,
+  `MAX_UNCACHED_PER_IP_PER_DAY`), sized at about $0.08 per Sonnet call to stay inside the API credit.
+  All five sample mornings (26–30 May) are pre-generated in the cache. Over the cap: 503 `generation_unavailable`. Cached handovers keep working, and the
   cache persists across restarts.
 - Measured spend for the whole build was roughly $3: Haiku wiring, about 8 Sonnet runs, about 16
   Opus runs (acceptance, comparison, consistency, production warm-ups and the reviewers'

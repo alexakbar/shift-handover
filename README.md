@@ -31,7 +31,7 @@ jq -n --slurpfile e data/events.json --rawfile p data/night-logs.md \
   | jq '.items[] | {priority, state, text, refs}'
 ```
 
-The first request for a given input calls the model (about 40–55 seconds on Opus). Repeats are
+The first request for a given input calls the model (about 20–40 seconds on Sonnet 5.5). Repeats are
 served from a cache that survives restarts. Send `X-Handover-Fresh: 1` to force a fresh
 generation; it counts against a small daily budget (global and per IP) and is not written back to
 the cache. (`Cache-Control: no-cache` is deliberately ignored: browsers send it on their own.)
@@ -164,8 +164,9 @@ Screenshots below come from the deployed service with the real model (`live-url.
 Own VPS: systemd unit `shift-handover` (`node dist/server.js` on `127.0.0.1:8090`, dedicated
 user, sandboxed, `MemoryMax=300M`, env in `/etc/shift-handover.env`, cache persisted in
 `/var/lib/shift-handover/`), nginx with Let's Encrypt in front (`deploy/`). Production limits: 10
-POST/min per IP, at most 12 uncached generations per day (6 per IP); cached handovers are
-unlimited. Deploy with `deploy-shift-handover.sh` on the server (source: `scripts/deploy.sh`):
+POST/min per IP, at most 40 uncached generations per day (15 per IP); cached handovers are
+unlimited. Production model: `claude-sonnet-5-5` (Opus 5.5 also passes the acceptance checks; see
+DECISIONS.md for the comparison). Deploy with `deploy-shift-handover.sh` on the server (source: `scripts/deploy.sh`):
 pull, `npm ci`, build, prune, restart, health check, automatic rollback on failure.
 
 ## Data
